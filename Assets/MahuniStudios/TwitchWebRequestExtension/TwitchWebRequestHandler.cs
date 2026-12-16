@@ -169,6 +169,26 @@ namespace Mahuni.Twitch.Extension
             return (response.responseCode, success ? JsonUtility.FromJson<Data<Reward>>(response.responseBody).GetFirst() : null);
         }
         
+        
+        /// <summary>
+        /// Updates a custom reward cost.
+        /// <see href="https://dev.twitch.tv/docs/api/reference/#update-custom-reward">Official documentation</see>
+        /// <param name="reward">The reward to update</param>
+        /// <param name="cost">The new cost for the reward</param>
+        /// </summary>
+        /// <returns>Awaitable response code and response body from requesting to get the users rewards</returns>
+        public async Awaitable<Reward> UpdateRewardCost(Reward reward, int cost)
+        {
+            reward.cost = cost;
+            (TwitchResponseCode responseCode, Reward reward) response = await UpdateReward(reward);
+            if (response.responseCode != TwitchResponseCode.OK)
+            {
+                Debug.LogWarning($"{nameof(TwitchWebRequestHandler)}: Could not update '{reward.title}' reward cost: {response.responseCode}");
+                return null;
+            }
+            return response.reward;
+        }
+        
         /// <summary>
         /// Deletes a custom reward that the broadcaster created.
         /// <see href="https://dev.twitch.tv/docs/api/reference/#delete-custom-reward">Official documentation</see> 
@@ -178,6 +198,44 @@ namespace Mahuni.Twitch.Extension
         public async Awaitable<TwitchResponseCode> DeleteReward(string rewardId)
         {
             return await TwitchRequest.AwaitableDelete($"channel_points/custom_rewards?broadcaster_id={BroadcasterID}&id={rewardId}");
+        }
+        
+        /// <summary>
+        /// Deletes a custom reward that the broadcaster created.
+        /// <see href="https://dev.twitch.tv/docs/api/reference/#delete-custom-reward">Official documentation</see> 
+        /// </summary>
+        /// <param name="reward">The custom reward to delete.</param>
+        /// <returns>Awaitable response code from requesting to delete a reward</returns>
+        public async void DeleteReward(Reward reward)
+        {
+            if (reward == null) return;
+            
+            TwitchResponseCode responseCode = await DeleteReward(reward.id);
+            if (responseCode != TwitchResponseCode.NO_CONTENT)
+            {
+                Debug.LogWarning($"{nameof(TwitchWebRequestHandler)}: Reward '{reward.title}' could not be deleted : {responseCode}");
+            }
+        }
+        
+        /// <summary>
+        /// Updates a redemption’s status. You may update a redemption only if its status is UNFULFILLED.
+        /// <see href="https://dev.twitch.tv/docs/api/reference/#update-redemption-status">Official documentation</see>
+        /// <param name="reward">The reward to update</param>
+        /// <param name="redemptionId">The redemption id to update</param>
+        /// <param name="success">The redemption status to update to. True is FULFILLED, false is CANCELED</param>
+        /// </summary>
+        /// <returns>Awaitable response code and response body from requesting to update a reward redemption status</returns>
+        public async void RedeemReward(Reward reward, string redemptionId, bool success)
+        {
+            RewardRedemption.RedemptionStatus status = success ? RewardRedemption.RedemptionStatus.FULFILLED : RewardRedemption.RedemptionStatus.CANCELED;
+            (TwitchResponseCode responseCode, RewardRedemption redemption) response = await UpdateRedemptionStatus(reward.id, redemptionId, status);
+            if (response.responseCode != TwitchResponseCode.OK)
+            {
+                Debug.LogWarning($"{nameof(TwitchWebRequestHandler)}: Could not redeem reward '{reward.title}' with resolve status '{status}' - {response.responseCode}");
+                return;
+            }
+
+            Debug.Log($"{nameof(TwitchWebRequestHandler)}: Redeem reward '{reward.title}' with resolve status '{status}' was successful.");
         }
 
         /// <summary>
